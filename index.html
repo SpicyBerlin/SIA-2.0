@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#111827" />
+    <title>SIA - Sneaker Inventory App</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">SIA</p>
+          <h1>Sneaker Inventory App</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-button" id="scanOpen" type="button" title="Label scannen" aria-label="Label scannen">
+            <span aria-hidden="true">⌕</span>
+          </button>
+          <button class="secondary-button" id="exportCsv" type="button">CSV Export</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="metrics-grid" aria-label="Dashboard">
+          <article class="metric">
+            <span>Im Bestand</span>
+            <strong id="metricInventory">0</strong>
+          </article>
+          <article class="metric">
+            <span>Verkauft</span>
+            <strong id="metricSold">0</strong>
+          </article>
+          <article class="metric">
+            <span>Warenwert</span>
+            <strong id="metricStockValue">0,00 €</strong>
+          </article>
+          <article class="metric">
+            <span>Profit / Loss</span>
+            <strong id="metricProfit">0,00 €</strong>
+          </article>
+        </section>
+
+        <section class="workspace">
+          <aside class="panel">
+            <div class="panel-heading">
+              <h2>Erfassung</h2>
+              <button class="ghost-button" id="resetForm" type="button">Leeren</button>
+            </div>
+
+            <form id="inventoryForm" autocomplete="off">
+              <input type="hidden" id="editingId" />
+
+              <div class="scan-row">
+                <button class="primary-button" id="scanFromForm" type="button">Schnellscan starten</button>
+                <button class="secondary-button" id="stockxLookup" type="button">StockX Daten holen</button>
+              </div>
+
+              <div class="split">
+                <label>
+                  SKU / Stylecode
+                  <input id="sku" name="sku" placeholder="z. B. FD2596-021" />
+                </label>
+                <label>
+                  Barcode / UPC
+                  <input id="barcode" name="barcode" inputmode="numeric" placeholder="z. B. 196155825361" />
+                </label>
+              </div>
+
+              <label>
+                Kategorie
+                <select id="category" name="category">
+                  <option>Sneaker</option>
+                  <option>Kleidung</option>
+                  <option>Accessoire</option>
+                  <option>Sonstiges</option>
+                </select>
+              </label>
+
+              <label>
+                Name
+                <input id="name" name="name" required placeholder="Modellname" />
+              </label>
+
+              <label>
+                Farben / Farbkombi
+                <input id="colorway" name="colorway" placeholder="Black / White / Varsity Red" />
+              </label>
+
+              <div class="split">
+                <label>
+                  Größe EU
+                  <input id="sizeEu" name="sizeEu" inputmode="decimal" placeholder="42.5" />
+                </label>
+                <label>
+                  Größe US
+                  <input id="sizeUs" name="sizeUs" inputmode="decimal" placeholder="9" />
+                </label>
+              </div>
+
+              <div class="split">
+                <label>
+                  Retailpreis
+                  <input id="retailPrice" name="retailPrice" inputmode="decimal" placeholder="189.99" />
+                </label>
+                <label>
+                  Kaufpreis
+                  <input id="purchasePrice" name="purchasePrice" required inputmode="decimal" placeholder="0.00" />
+                </label>
+              </div>
+
+              <div class="split">
+                <label>
+                  StockX Sofortkauf
+                  <input id="stockxBuyNow" name="stockxBuyNow" inputmode="decimal" placeholder="0.00" />
+                </label>
+                <label>
+                  StockX Sofortverkauf
+                  <input id="stockxSellNow" name="stockxSellNow" inputmode="decimal" placeholder="0.00" />
+                </label>
+              </div>
+
+              <label>
+                Gekauft bei
+                <input id="store" name="store" list="storeOptions" required placeholder="Store auswählen oder neu anlegen" />
+                <datalist id="storeOptions"></datalist>
+              </label>
+
+              <label class="toggle">
+                <input id="purchaseVat" name="purchaseVat" type="checkbox" />
+                <span>19% MwSt. im Kaufpreis enthalten</span>
+              </label>
+
+              <div class="tax-note" id="purchaseVatNote">MwSt.: 0,00 € · Netto: 0,00 €</div>
+
+              <button class="primary-button full-width" type="submit">Artikel speichern</button>
+            </form>
+          </aside>
+
+          <section class="panel inventory-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>Dashboard</h2>
+                <p class="muted">Bestand, Verkäufe und StockX-Vergleich auf einen Blick.</p>
+              </div>
+              <input class="search" id="search" placeholder="Suchen nach SKU, Name, Store..." />
+            </div>
+
+            <div class="tabs" role="tablist" aria-label="Ansicht">
+              <button class="tab active" data-tab="inventory" type="button">Bestand</button>
+              <button class="tab" data-tab="sales" type="button">Verkäufe</button>
+              <button class="tab" data-tab="settings" type="button">StockX Setup</button>
+            </div>
+
+            <div id="inventoryView" class="tab-view active">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Artikel</th>
+                      <th>Größe</th>
+                      <th>Kauf</th>
+                      <th>StockX</th>
+                      <th>Status</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="inventoryRows"></tbody>
+                </table>
+              </div>
+              <div class="empty-state" id="inventoryEmpty">Noch keine Artikel erfasst.</div>
+            </div>
+
+            <div id="salesView" class="tab-view">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Artikel</th>
+                      <th>Käufer</th>
+                      <th>Verkauf</th>
+                      <th>MwSt.</th>
+                      <th>Profit</th>
+                      <th>Datum</th>
+                    </tr>
+                  </thead>
+                  <tbody id="salesRows"></tbody>
+                </table>
+              </div>
+              <div class="empty-state" id="salesEmpty">Noch keine Verkäufe erfasst.</div>
+            </div>
+
+            <div id="settingsView" class="tab-view">
+              <div class="settings-grid">
+                <label>
+                  StockX Proxy URL
+                  <input id="stockxEndpoint" placeholder="https://dein-server.example.com/api/stockx" />
+                </label>
+                <label>
+                  Währung
+                  <select id="currency">
+                    <option value="EUR">EUR</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </label>
+                <label class="toggle">
+                  <input id="demoStockx" type="checkbox" checked />
+                  <span>Demo-Daten nutzen, falls StockX nicht erreichbar ist</span>
+                </label>
+                <button class="secondary-button" id="saveSettings" type="button">Setup speichern</button>
+                <button class="danger-button" id="clearLocalData" type="button">Lokale Testdaten löschen</button>
+              </div>
+              <p class="muted settings-copy">
+                Für GitHub Pages wird der StockX API-Key nicht im Browser gespeichert. Trage hier einen eigenen sicheren Proxy ein, der die StockX API serverseitig abfragt und JSON zurückgibt.
+              </p>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="scanDialog">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">Scan</p>
+          <h2>Schnellscan</h2>
+        </div>
+        <button class="icon-button" id="scanClose" type="button" aria-label="Schließen">×</button>
+      </div>
+      <div class="scanner">
+        <video id="camera" playsinline muted></video>
+        <div class="scan-frame" aria-hidden="true"></div>
+        <p id="scanStatus">Kamera bereitmachen...</p>
+      </div>
+      <div class="scan-tools">
+        <button class="primary-button" id="startCamera" type="button">Erneut scannen</button>
+        <button class="secondary-button" id="readCameraFrame" type="button">Text-Fallback lesen</button>
+        <button class="secondary-button" id="stopCamera" type="button">Stoppen</button>
+        <label class="file-capture">
+          Foto automatisch lesen
+          <input id="photoInput" type="file" accept="image/*" capture="environment" />
+        </label>
+      </div>
+      <label>
+        Labeltext / SKU manuell einfügen
+        <textarea id="labelText" rows="4" placeholder="Text vom Boxlabel, SKU oder Barcode"></textarea>
+      </label>
+      <div class="scan-row">
+        <button class="secondary-button" id="extractSku" type="button">SKU erkennen</button>
+        <button class="primary-button" id="useDetectedSku" type="button">Übernehmen & StockX suchen</button>
+      </div>
+    </dialog>
+
+    <dialog id="saleDialog">
+      <form id="saleForm" method="dialog">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">Verkauf</p>
+            <h2 id="saleTitle">Artikel verkaufen</h2>
+          </div>
+          <button class="icon-button" id="saleCancel" value="cancel" type="button" aria-label="Schließen">×</button>
+        </div>
+        <input type="hidden" id="saleItemId" />
+        <label>
+          Verkaufspreis
+          <input id="salePrice" required inputmode="decimal" placeholder="0.00" />
+        </label>
+        <label>
+          Verkauft an
+          <input id="buyer" required placeholder="Name, Plattform oder Kunde" />
+        </label>
+        <label class="toggle">
+          <input id="saleVat" type="checkbox" />
+          <span>19% MwSt. im Verkaufspreis enthalten</span>
+        </label>
+        <div class="tax-note" id="saleVatNote">MwSt.: 0,00 € · Netto: 0,00 €</div>
+        <button class="primary-button full-width" type="submit">Verkauf speichern</button>
+      </form>
+    </dialog>
+
+    <template id="rowActionsTemplate">
+      <div class="row-actions">
+        <button class="tiny-button" data-action="edit" type="button">Edit</button>
+        <button class="tiny-button sell" data-action="sell" type="button">Verkauft</button>
+      </div>
+    </template>
+
+    <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="app.js?v=4" type="module"></script>
+  </body>
+</html>
